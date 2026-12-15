@@ -998,8 +998,18 @@ pre_activate (GstPad * pad, GstPadMode new_mode)
   switch (new_mode) {
     case GST_PAD_MODE_NONE:
       GST_OBJECT_LOCK (pad);
-      while (G_UNLIKELY (pad->priv->in_activation))
-        g_cond_wait (&pad->priv->activation_cond, GST_OBJECT_GET_LOCK (pad));
+      if (G_UNLIKELY (pad->priv->in_activation)) {
+        gint64 end_time = g_get_monotonic_time () + 1 * G_TIME_SPAN_SECOND;
+        while (G_UNLIKELY (pad->priv->in_activation)) {
+          if (!g_cond_wait_until (&pad->priv->activation_cond,
+                  GST_OBJECT_GET_LOCK (pad), end_time)) {
+            GST_WARNING_OBJECT (pad,
+                "Timed out waiting for pad activation before deactivation");
+            GST_OBJECT_UNLOCK (pad);
+            return FALSE;
+          }
+        }
+      }
       if (new_mode == GST_PAD_MODE (pad)) {
         GST_WARNING_OBJECT (pad,
             "Pad is already in the process of being deactivated");
@@ -1018,8 +1028,19 @@ pre_activate (GstPad * pad, GstPadMode new_mode)
     case GST_PAD_MODE_PUSH:
     case GST_PAD_MODE_PULL:
       GST_OBJECT_LOCK (pad);
-      while (G_UNLIKELY (pad->priv->in_activation))
-        g_cond_wait (&pad->priv->activation_cond, GST_OBJECT_GET_LOCK (pad));
+      if (G_UNLIKELY (pad->priv->in_activation)) {
+        gint64 end_time = g_get_monotonic_time () + 1 * G_TIME_SPAN_SECOND;
+        while (G_UNLIKELY (pad->priv->in_activation)) {
+          if (!g_cond_wait_until (&pad->priv->activation_cond,
+                  GST_OBJECT_GET_LOCK (pad), end_time)) {
+            GST_WARNING_OBJECT (pad,
+                "Timed out waiting for pad activation before entering %s mode",
+                gst_pad_mode_get_name (new_mode));
+            GST_OBJECT_UNLOCK (pad);
+            return FALSE;
+          }
+        }
+      }
       if (new_mode == GST_PAD_MODE (pad)) {
         GST_WARNING_OBJECT (pad,
             "Pad is already in the process of being activated");
