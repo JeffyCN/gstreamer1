@@ -191,7 +191,7 @@ static void
 gst_file_src_init (GstFileSrc * src)
 {
   src->filename = NULL;
-  src->fd = 0;
+  src->fd = -1;
   src->uri = NULL;
 
   src->is_regular = FALSE;
@@ -622,6 +622,7 @@ lseek_wonky:
   }
 error_close:
   close (src->fd);
+  src->fd = -1;
 error_exit:
   return FALSE;
 }
@@ -633,10 +634,11 @@ gst_file_src_stop (GstBaseSrc * basesrc)
   GstFileSrc *src = GST_FILE_SRC (basesrc);
 
   /* close the file */
-  g_close (src->fd, NULL);
+  if (src->fd >= 0)
+    g_close (src->fd, NULL);
 
   /* zero out a lot of our state */
-  src->fd = 0;
+  src->fd = -1;
   src->is_regular = FALSE;
 
   return TRUE;
